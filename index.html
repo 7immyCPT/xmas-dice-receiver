@@ -51,15 +51,19 @@ body{font-size:28px;padding:32px}main{max-width:1700px}
 h1{font-size:64px}.card h2{font-size:36px}.p{font-size:28px}.log{max-height:none;font-size:24px}
 .wrap{display:grid;grid-template-columns:2fr 1fr;gap:18px}
 button{display:none}
-</style></head><body><canvas id="snow"></canvas><main>
+</style><script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script></head><body><div id="dbg" style="position:fixed;left:12px;bottom:10px;z-index:9;font:20px monospace;color:#fff;background:rgba(0,0,0,.55);padding:6px 10px;border-radius:8px;max-width:90%"></div><canvas id="snow"></canvas><main>
 <h1>🎄 Christmas Dice 🎁</h1><p class="sub" id="sub">Open the Christmas Dice app on your phone to start.</p>
 <div class="wrap"><div>
 <div class="card stage" id="stage"></div></div>
 <div><div class="card"><h2>The table</h2><div class="players" id="players"></div></div>
 <div class="card"><h2>What's happened</h2><div class="log" id="log"></div></div></div></div>
 </main>
-<script src="//www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+
 <script>
+const dbg=m=>{const d=document.getElementById('dbg');d.textContent+=(d.textContent?' | ':'')+m};
+dbg('page loaded '+new Date().toLocaleTimeString());
+window.onerror=(m,u,l)=>{dbg('ERR '+m+' @'+l)};
+if(typeof cast==='undefined'){dbg('CAF script NOT loaded')}
 const NS='urn:x-cast:za.co.justcolours.christmasdice';
 const ctx=cast.framework.CastReceiverContext.getInstance();
 ctx.addCustomMessageListener(NS,e=>{
@@ -69,7 +73,9 @@ ctx.addCustomMessageListener(NS,e=>{
   document.getElementById('players').innerHTML=d.players||'';
   document.getElementById('log').innerHTML=d.log||'';
 });
-ctx.start({disableIdleTimeout:true});
+ctx.addEventListener(cast.framework.system.EventType.READY,()=>dbg('framework ready'));
+ctx.addEventListener(cast.framework.system.EventType.SENDER_CONNECTED,e=>dbg('sender connected'));
+ctx.start({disableIdleTimeout:true});dbg('started');
 const c=document.getElementById('snow'),x=c.getContext('2d');let w,h,f=[];
 function size(){w=c.width=innerWidth;h=c.height=innerHeight}size();addEventListener('resize',size);
 for(let i=0;i<90;i++)f.push({x:Math.random()*2000,y:Math.random()*1200,r:1+Math.random()*4,s:.4+Math.random()});
