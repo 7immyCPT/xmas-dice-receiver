@@ -51,7 +51,7 @@ body{font-size:28px;padding:32px}main{max-width:1700px}
 h1{font-size:64px}.card h2{font-size:36px}.p{font-size:28px}.log{max-height:none;font-size:24px}
 .wrap{display:grid;grid-template-columns:2fr 1fr;gap:18px}
 button{display:none}
-</style><script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script></head><body><div id="dbg" style="position:fixed;left:12px;bottom:10px;z-index:9;font:20px monospace;color:#fff;background:rgba(0,0,0,.55);padding:6px 10px;border-radius:8px;max-width:90%"></div><canvas id="snow"></canvas><main>
+</style><script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script></head><body><canvas id="snow"></canvas><main>
 <h1>🎄 Christmas Dice 🎁</h1><p class="sub" id="sub">Open the Christmas Dice app on your phone to start.</p>
 <div class="wrap"><div>
 <div class="card stage" id="stage"></div></div>
@@ -60,7 +60,7 @@ button{display:none}
 </main>
 
 <script>
-const dbg=m=>{const d=document.getElementById('dbg');d.textContent+=(d.textContent?' | ':'')+m};
+const dbg=()=>{};
 dbg('page loaded '+new Date().toLocaleTimeString());
 window.onerror=(m,u,l)=>{dbg('ERR '+m+' @'+l)};
 if(typeof cast==='undefined'){dbg('CAF script NOT loaded')}
