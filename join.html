@@ -73,7 +73,7 @@ button.big{width:100%;font-size:26px;padding:20px}
 </main>
 <div id="chip">connecting…</div>
 <script>
-var RELAY='wss://xmas-dice-relay.by-cloete.workers.dev/room/';
+var RELAY='wss://dice.by-cloete.workers.dev/room/';if(/workers\.dev$/.test(location.host))RELAY='wss://'+location.host+'/room/';
 var $=function(id){return document.getElementById(id)};
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 var code='',ws=null,retry=0,timer=null,opened=false,mySeat=0,last=null,rollT=null,wasMine=false;
@@ -153,6 +153,6 @@ function render(d){
 }
 $('goBtn').onclick=function(){connect($('codeIn').value)};
 $('codeIn').onkeydown=function(e){if(e.keyCode===13)connect(this.value)};
-(function(){var q=(location.search.match(/[?&]c=([A-Za-z0-9]+)/)||[])[1];var saved='';try{saved=localStorage.getItem('xmasdice.joincode')||''}catch(e){}
+(function(){var q=(location.search.match(/[?&]c=([A-Za-z0-9]+)/)||[])[1]||(location.pathname.match(/^\/j\/([A-Za-z0-9]{4,8})\/?$/)||[])[1];var saved='';try{saved=localStorage.getItem('xmasdice.joincode')||''}catch(e){}
 if(q)connect(q);else if(saved)connect(saved);else showCode('')})();
 </script></body></html>
