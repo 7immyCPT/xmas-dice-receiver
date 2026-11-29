@@ -15,6 +15,8 @@ button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 18px
 .turn{opacity:.8}
 .turnname{font-size:7vh;font-weight:800;color:var(--red);margin:.3vh 0 .8vh}
 .die{width:22vh;height:22vh;margin:.8vh auto;border-radius:4vh;background:#fff;border:.7vh solid var(--red);display:flex;align-items:center;justify-content:center;font-size:11vh;font-weight:800;color:var(--red);box-shadow:0 .8vh 0 #8e1b1b}
+.die.roll{animation:shake .1s linear infinite}
+@keyframes shake{0%{transform:translate(-5px,2px) rotate(-10deg)}25%{transform:translate(5px,-3px) rotate(8deg)}50%{transform:translate(-4px,-2px) rotate(-6deg)}75%{transform:translate(4px,3px) rotate(10deg)}100%{transform:translate(-5px,2px) rotate(-10deg)}}
 .result{font-size:4.6vh;font-weight:800;margin:.6vh 0}
 .hint{font-size:3.4vh;margin-bottom:1vh}
 .players{display:grid;grid-template-columns:1fr;grid-gap:1vh;gap:1vh}
@@ -66,7 +68,7 @@ var RELAY='wss://xmas-dice-relay.by-cloete.workers.dev/room/';
 var $=function(id){return document.getElementById(id)};
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 var FACES=[['1','⬅️','s-pass'],['2','➡️','s-pass'],['3','🔄','s-swap'],['4','🔄🎁','s-swap'],['5','🎁','s-open'],['6','🔒','s-lock']];
-var code='',ws=null,retry=0,timer=null;
+var code='',ws=null,retry=0,timer=null;var rollT=null;function stopRoll(){clearInterval(rollT);rollT=null}
 function showCode(err){$('codeScreen').classList.remove('hide');$('tvScreen').classList.add('hide');$('codeErr').textContent=err||'';$('codeIn').focus()}
 function connect(c){
   code=String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -101,8 +103,9 @@ function render(d){
   var bar=FACES.map(function(f){return '<span class="'+f[2]+'">'+f[0]+' '+f[1]+'</span>'}).join('');
   st.innerHTML='<div class="round">'+rb+'</div><div class="bar">'+bar+'</div><div class="turn" style="font-size:2.3vh">'+esc(d.odds||'')+'</div>'
    +'<div class="result" style="font-size:3.4vh;margin-top:.6vh">'+esc(d.prog||'')+'</div>'
-   +'<div class="turnname">'+esc(d.turn||'')+'</div><div class="die">'+esc(d.die||'🎲')+'</div>'
+   +'<div class="turnname">'+esc(d.turn||'')+'</div><div class="die'+(d.rolling?' roll':'')+'" id="dieEl">'+esc(d.rolling?'🎲':(d.die||'🎲'))+'</div>'
    +'<div class="result">'+esc(d.result||'')+'</div><div class="hint">'+esc(d.hint||'')+'</div>';
+  stopRoll();if(d.rolling){rollT=setInterval(function(){var e=$('dieEl');if(e)e.textContent=1+Math.floor(Math.random()*6)},90)}
   pl.className='players'+((d.players||[]).length>6?' dense':'');
   pl.innerHTML=(d.players||[]).map(function(p){
     return '<div class="p'+(p.a?' active':'')+'"><div class="n">'+(p.a?'🎲 ':'')+esc(p.name)+'</div><div class="g"><span class="badge '+(p.o?'b-open':'b-wrap')+'">'+(p.o?'OPENED':'WRAPPED')+'</span>gift #'+esc(p.g)+(p.l?' <span class="badge b-lock">🔒</span>':'')+'</div></div>'}).join('');
