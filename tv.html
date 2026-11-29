@@ -1,0 +1,118 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas Dice TV</title>
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--red:#c62828;--green:#1b5e3f;--gold:#f4c542;--cream:#fff8e7;--ink:#1d2a24}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(ellipse at top,#1f6f4a,#0f3b28 70%);background-color:#0f3b28;color:var(--cream);min-height:100vh;padding:2.5vh 2.5vw;font-size:3vh}
+canvas#snow{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:0}
+main{position:relative;z-index:1;max-width:1700px;margin:0 auto}
+h1{text-align:center;font-size:7vh;margin:0 0 .5vh;color:var(--gold)}
+.sub{text-align:center;opacity:.85;margin-bottom:16px}
+.card{background:rgba(255,248,231,.96);color:var(--ink);border-radius:18px;padding:1.6vh 1.6vw;margin-bottom:1.4vh;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.card h2{font-size:4vh;margin-bottom:1vh;color:var(--red)}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 18px;font-weight:700;background:var(--red);color:#fff}
+.stage{text-align:center}
+.turn{opacity:.8}
+.turnname{font-size:7vh;font-weight:800;color:var(--red);margin:.3vh 0 .8vh}
+.die{width:22vh;height:22vh;margin:.8vh auto;border-radius:4vh;background:#fff;border:.7vh solid var(--red);display:flex;align-items:center;justify-content:center;font-size:11vh;font-weight:800;color:var(--red);box-shadow:0 .8vh 0 #8e1b1b}
+.result{font-size:4.6vh;font-weight:800;margin:.6vh 0}
+.hint{font-size:3.4vh;margin-bottom:1vh}
+.players{display:grid;grid-template-columns:1fr;grid-gap:1vh;gap:1vh}
+.players.dense{grid-template-columns:1fr 1fr}.players.dense .p{font-size:2.3vh;padding:.6vh 1vh}.players.dense .g{font-size:1.9vh}
+.p{border-radius:14px;padding:1vh 1.2vh;background:#f3ead0;border:3px solid transparent;font-size:3.2vh}
+.p.active{border-color:var(--red);background:#fff}
+.p .n{font-weight:800}
+.p .g{font-size:2.4vh;margin-top:.4vh}
+.badge{display:inline-block;border-radius:8px;padding:2px 8px;font-size:1.9vh;font-weight:700;margin-right:4px}
+.b-wrap{background:var(--green);color:#fff}.b-open{background:var(--gold);color:#4a3a00}.b-lock{background:#455a64;color:#fff}
+.bar{display:flex;height:4.6vh;border-radius:8px;overflow:hidden;margin:1vh 0 .5vh;font-size:2.6vh;font-weight:700;color:#fff}
+.bar span{flex:1;text-align:center;line-height:4.6vh}
+.s-open{background:var(--red)}.s-swap{background:var(--green)}.s-pass{background:#8a6d00}.s-lock{background:#455a64}
+.round{text-align:center;margin-bottom:8px}
+.round i{display:inline-block;font-style:normal;margin:0 4px;padding:.4vh 1.6vh;border-radius:999px;background:#e9e0c8;color:var(--ink);font-weight:700;font-size:2.6vh}
+.round i.on{background:var(--red);color:#fff}
+.log{font-size:2.3vh;max-height:22vh;overflow:hidden}
+.log div{padding:4px 0;border-bottom:1px dashed #d9cfb4}
+.wrap{display:flex}
+.wrap>div:first-child{flex:2;margin-right:18px}
+.wrap>div:last-child{flex:1}
+.codebox{text-align:center;max-width:760px;margin:40px auto}
+.codebox input{font:inherit;font-size:72px;font-weight:800;letter-spacing:14px;text-align:center;text-transform:uppercase;width:100%;padding:12px;border-radius:16px;border:4px solid #d9cfb4;margin:16px 0}
+.codebox button{font-size:40px;padding:16px 40px}
+#chip{position:fixed;right:14px;bottom:10px;z-index:9;font:18px sans-serif;color:#fff;background:rgba(0,0,0,.5);padding:4px 12px;border-radius:999px}
+.hide{display:none}
+</style></head><body><canvas id="snow"></canvas>
+<main>
+<h1>🎄 Christmas Dice 🎁</h1>
+<div id="codeScreen" class="card codebox">
+  <h2>Enter the room code from the phone</h2>
+  <input id="codeIn" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE">
+  <button id="goBtn">Connect</button>
+  <p id="codeErr" class="hint" style="color:#c62828;margin-top:12px"></p>
+</div>
+<div id="tvScreen" class="hide">
+  <p class="sub" id="wait">Waiting for the game to start on the phone…</p>
+  <div class="wrap"><div>
+    <div class="card stage" id="stage"></div>
+  </div><div>
+    <div class="card"><h2 id="tblTitle">The table</h2><div class="players" id="players"></div></div>
+    <div class="card"><h2>What's happened</h2><div class="log" id="log"></div></div>
+  </div></div>
+</div>
+</main>
+<div id="chip">connecting…</div>
+<script>
+var RELAY='wss://xmas-dice-relay.by-cloete.workers.dev/room/';
+var $=function(id){return document.getElementById(id)};
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var FACES=[['1','⬅️','s-pass'],['2','➡️','s-pass'],['3','🔄','s-swap'],['4','🔄🎁','s-swap'],['5','🎁','s-open'],['6','🔒','s-lock']];
+var code='',ws=null,retry=0,timer=null;
+function showCode(err){$('codeScreen').classList.remove('hide');$('tvScreen').classList.add('hide');$('codeErr').textContent=err||'';$('codeIn').focus()}
+function connect(c){
+  code=String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(code.length<4){showCode('Type the code shown on the phone.');return}
+  try{localStorage.setItem('xmasdice.tvcode',code)}catch(e){}
+  $('codeScreen').classList.add('hide');$('tvScreen').classList.remove('hide');
+  openWs();
+}
+function openWs(){
+  clearTimeout(timer);
+  try{if(ws){ws.onclose=null;ws.close()}}catch(e){}
+  $('chip').style.opacity=1;$('chip').textContent='connecting…';
+  ws=new WebSocket(RELAY+code+'?role=tv');
+  ws.onopen=function(){retry=0;$('chip').textContent='connected '+code;setTimeout(function(){if($('chip').textContent.indexOf('connected')===0)$('chip').style.opacity=0.35},4000)};
+  ws.onmessage=function(e){try{var d=JSON.parse(e.data);if(d&&d.screen)render(d)}catch(x){}};
+  ws.onclose=function(){$('chip').style.opacity=1;$('chip').textContent='reconnecting…';retry++;timer=setTimeout(openWs,Math.min(8000,1000*retry))};
+  ws.onerror=function(){try{ws.close()}catch(e){}};
+}
+function render(d){
+  $('wait').style.display=(d.screen==='setup')?'':'none';
+  var st=$('stage'),pl=$('players'),lg=$('log');
+  $('tblTitle').textContent=d.screen==='order'?'Players':'The table';
+  if(d.screen==='setup'){st.innerHTML='<h2>Get ready…</h2><p class="hint">Pick the number of players on the phone.</p>';pl.innerHTML='';lg.innerHTML='';return}
+  if(d.screen==='order'){
+    st.innerHTML='<h2>Who is playing?</h2><p class="hint">Entering names on the phone…</p>';
+    pl.innerHTML=(d.names||[]).map(function(n,i){return '<div class="p"><div class="n">Seat '+(i+1)+'</div><div class="g">'+esc(n)+'</div></div>'}).join('');lg.innerHTML='';return}
+  if(d.screen==='end'){
+    st.innerHTML='<div style="font-size:90px">🎉</div><h2 style="font-size:46px">'+esc(d.title||'All gifts are open!')+'</h2><p class="hint">Merry Christmas! 🎅</p>';
+    pl.innerHTML=(d.players||[]).map(function(p){return '<div class="p"><div class="n">'+esc(p.name)+'</div><div class="g">holds gift #'+esc(p.g)+'</div></div>'}).join('');
+    lg.innerHTML=(d.log||[]).map(function(l){return '<div>'+esc(l)+'</div>'}).join('');return}
+  var rb='';for(var i=0;i<3;i++)rb+='<i class="'+(i===d.round?'on':'')+'">Round '+(i+1)+'</i>';
+  var bar=FACES.map(function(f){return '<span class="'+f[2]+'">'+f[0]+' '+f[1]+'</span>'}).join('');
+  st.innerHTML='<div class="round">'+rb+'</div><div class="bar">'+bar+'</div><div class="turn" style="font-size:2.3vh">'+esc(d.odds||'')+'</div>'
+   +'<div class="result" style="font-size:3.4vh;margin-top:.6vh">'+esc(d.prog||'')+'</div>'
+   +'<div class="turnname">'+esc(d.turn||'')+'</div><div class="die">'+esc(d.die||'🎲')+'</div>'
+   +'<div class="result">'+esc(d.result||'')+'</div><div class="hint">'+esc(d.hint||'')+'</div>';
+  pl.className='players'+((d.players||[]).length>6?' dense':'');
+  pl.innerHTML=(d.players||[]).map(function(p){
+    return '<div class="p'+(p.a?' active':'')+'"><div class="n">'+(p.a?'🎲 ':'')+esc(p.name)+'</div><div class="g"><span class="badge '+(p.o?'b-open':'b-wrap')+'">'+(p.o?'OPENED':'WRAPPED')+'</span>gift #'+esc(p.g)+(p.l?' <span class="badge b-lock">🔒</span>':'')+'</div></div>'}).join('');
+  lg.innerHTML=(d.log||[]).map(function(l){return '<div>'+esc(l)+'</div>'}).join('');
+}
+$('goBtn').onclick=function(){connect($('codeIn').value)};
+$('codeIn').onkeydown=function(e){if(e.keyCode===13)connect(this.value)};
+(function(){var c=$('snow'),x=c.getContext('2d'),w,h,f=[];function size(){w=c.width=window.innerWidth;h=c.height=window.innerHeight}size();window.addEventListener('resize',size);
+for(var i=0;i<90;i++)f.push({x:Math.random()*2000,y:Math.random()*1200,r:1+Math.random()*4,s:0.4+Math.random()});
+(function t(){x.clearRect(0,0,w,h);x.fillStyle='rgba(255,255,255,.8)';f.forEach(function(o){o.y+=o.s;if(o.y>h){o.y=-5;o.x=Math.random()*w}x.beginPath();x.arc(o.x%w,o.y,o.r,0,7);x.fill()});requestAnimationFrame(t)})()})();
+(function(){var q=(location.search.match(/[?&]c=([A-Za-z0-9]+)/)||[])[1];var saved='';try{saved=localStorage.getItem('xmasdice.tvcode')||''}catch(e){}
+if(q)connect(q);else if(saved)connect(saved);else showCode('')})();
+</script></body></html>
