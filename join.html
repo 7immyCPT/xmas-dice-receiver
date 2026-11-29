@@ -1,0 +1,158 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3b28">
+<title>Join Christmas Dice</title>
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--red:#c62828;--green:#1b5e3f;--gold:#f4c542;--cream:#fff8e7;--ink:#1d2a24}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(ellipse at top,#1f6f4a,#0f3b28 70%);background-color:#0f3b28;color:var(--cream);min-height:100vh;padding:14px}
+main{max-width:560px;margin:0 auto}
+h1{text-align:center;font-size:28px;margin:6px 0 10px;color:var(--gold)}
+.card{background:rgba(255,248,231,.96);color:var(--ink);border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.card h2{font-size:18px;margin-bottom:8px;color:var(--red)}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:14px 18px;font-weight:700;background:var(--red);color:#fff;-webkit-tap-highlight-color:transparent}
+button:active{transform:scale(.97)}
+button.alt{background:var(--green)}
+button.ghost{background:#e9e0c8;color:var(--ink)}
+button.big{width:100%;font-size:26px;padding:20px}
+.stage{text-align:center}
+.round{margin-bottom:6px}
+.round i{display:inline-block;font-style:normal;margin:0 2px;padding:3px 12px;border-radius:999px;background:#e9e0c8;color:var(--ink);font-weight:700;font-size:13px}
+.round i.on{background:var(--red);color:#fff}
+.turnname{font-size:26px;font-weight:800;color:var(--red);margin:4px 0 6px}
+.die{width:110px;height:110px;margin:6px auto;border-radius:22px;background:#fff;border:4px solid var(--red);display:flex;align-items:center;justify-content:center;font-size:56px;font-weight:800;color:var(--red);box-shadow:0 6px 0 #8e1b1b}
+.die.roll{animation:shake .1s linear infinite}
+@keyframes shake{0%{transform:translate(-5px,2px) rotate(-10deg)}25%{transform:translate(5px,-3px) rotate(8deg)}50%{transform:translate(-4px,-2px) rotate(-6deg)}75%{transform:translate(4px,3px) rotate(10deg)}100%{transform:translate(-5px,2px) rotate(-10deg)}}
+.result{font-size:20px;font-weight:800;margin:6px 0}
+.hint{font-size:15px;margin-bottom:8px}
+.players{display:grid;grid-template-columns:1fr 1fr;grid-gap:8px;gap:8px}
+.p{border-radius:12px;padding:8px 10px;background:#f3ead0;border:3px solid transparent;font-size:15px}
+.p.active{border-color:var(--red);background:#fff}
+.p .n{font-weight:800}
+.p .g{font-size:13px;margin-top:3px}
+.badge{display:inline-block;border-radius:8px;padding:1px 6px;font-size:11px;font-weight:700;margin-right:4px}
+.b-wrap{background:var(--green);color:#fff}.b-open{background:var(--gold);color:#4a3a00}.b-lock{background:#455a64;color:#fff}
+.log{font-size:14px;max-height:200px;overflow:auto}
+.log div{padding:3px 0;border-bottom:1px dashed #d9cfb4}
+.seats{display:grid;grid-template-columns:1fr 1fr;grid-gap:10px;gap:10px;margin-top:8px}
+.seats button{font-size:18px}
+.codebox input{font:inherit;font-size:40px;font-weight:800;letter-spacing:8px;text-align:center;text-transform:uppercase;width:100%;padding:10px;border-radius:14px;border:3px solid #d9cfb4;margin:10px 0}
+.targets{display:grid;grid-template-columns:1fr;grid-gap:8px;gap:8px}
+#me{font-size:14px;text-align:center;margin-bottom:8px;opacity:.95}
+#chip{position:fixed;right:10px;bottom:8px;z-index:9;font:12px sans-serif;color:#fff;background:rgba(0,0,0,.5);padding:3px 10px;border-radius:999px}
+.mine{box-shadow:0 0 0 4px var(--gold),0 6px 20px rgba(0,0,0,.3)}
+.hide{display:none}
+</style></head><body>
+<main>
+<h1>🎄 Christmas Dice 🎁</h1>
+
+<div id="codeScreen" class="card codebox" style="text-align:center">
+  <h2>Join a game</h2>
+  <p style="font-size:15px">Type the room code shown on the host's phone.</p>
+  <input id="codeIn" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE">
+  <button id="goBtn" class="big">Join</button>
+  <p id="codeErr" style="color:#c62828;margin-top:10px;font-size:15px"></p>
+</div>
+
+<div id="waitScreen" class="card hide" style="text-align:center">
+  <h2>Connected</h2>
+  <p id="waitTxt" style="font-size:16px">Waiting for the host to start the game…</p>
+</div>
+
+<div id="seatScreen" class="card hide">
+  <h2>Who are you?</h2>
+  <p style="font-size:15px">Tap your seat. You will get the Roll button on your turn.</p>
+  <div class="seats" id="seats"></div>
+</div>
+
+<div id="playScreen" class="hide">
+  <div id="me"></div>
+  <div class="card stage" id="stage"></div>
+  <div class="card"><h2>The table</h2><div class="players" id="players"></div></div>
+  <div class="card"><h2>What's happened</h2><div class="log" id="log"></div></div>
+</div>
+</main>
+<div id="chip">connecting…</div>
+<script>
+var RELAY='wss://xmas-dice-relay.by-cloete.workers.dev/room/';
+var $=function(id){return document.getElementById(id)};
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var code='',ws=null,retry=0,timer=null,opened=false,mySeat=0,last=null,rollT=null,wasMine=false;
+function screen(id){['codeScreen','waitScreen','seatScreen','playScreen'].forEach(function(s){$(s).classList.toggle('hide',s!==id)})}
+function showCode(err){screen('codeScreen');$('codeErr').textContent=err||'';$('codeIn').focus();$('chip').textContent=''}
+function connect(c){
+  code=String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(code.length<4){showCode('Type the code shown on the host phone.');return}
+  try{localStorage.setItem('xmasdice.joincode',code);mySeat=+(localStorage.getItem('xmasdice.seat.'+code)||0)}catch(e){}
+  opened=false;retry=0;screen('waitScreen');openWs();
+}
+function openWs(){
+  clearTimeout(timer);
+  try{if(ws){ws.onclose=null;ws.close()}}catch(e){}
+  $('chip').textContent='connecting…';
+  ws=new WebSocket(RELAY+code+'?role=player');
+  ws.onopen=function(){opened=true;retry=0;$('chip').textContent='connected '+code};
+  ws.onmessage=function(e){try{var d=JSON.parse(e.data);if(d&&d.screen){last=d;render(d)}}catch(x){}};
+  ws.onclose=function(ev){
+    if(ev&&ev.code===4000){ended();return}
+    if(!opened){showCode('Could not join. Check the code, make sure the host has opened "TV screens & joined players", and that the room is not locked.');return}
+    $('chip').textContent='reconnecting…';retry++;timer=setTimeout(openWs,Math.min(8000,1000*retry))};
+  ws.onerror=function(){try{ws.close()}catch(e){}};
+}
+function ended(){
+  try{localStorage.removeItem('xmasdice.joincode');localStorage.removeItem('xmasdice.seat.'+code)}catch(e){}
+  screen('waitScreen');$('waitTxt').textContent='The host ended this session. Thanks for playing! 🎅';$('chip').textContent='';
+}
+function send(o){try{o.s=mySeat;ws.send(JSON.stringify(o))}catch(e){}}
+function seatLabel(d,n){var p=(d.players||[]).filter(function(x){return x.n===n})[0];return p?p.name:'Seat '+n}
+function stopRoll(){clearInterval(rollT);rollT=null}
+function render(d){
+  if(d.screen==='ended'){ended();return}
+  if(d.screen==='setup'||d.screen==='order'){
+    screen('waitScreen');$('waitTxt').textContent=d.screen==='order'?'The host is entering the players…':'Waiting for the host to start the game…';return}
+  if(!mySeat||!(d.players||[]).some(function(p){return p.n===mySeat})){
+    screen('seatScreen');
+    $('seats').innerHTML=(d.players||[]).map(function(p){return '<button class="alt" data-n="'+p.n+'">'+esc(p.name)+'</button>'}).join('');
+    var bs=$('seats').getElementsByTagName('button');
+    for(var i=0;i<bs.length;i++)bs[i].onclick=function(){mySeat=+this.getAttribute('data-n');try{localStorage.setItem('xmasdice.seat.'+code,mySeat)}catch(e){}render(last)};
+    return}
+  screen('playScreen');
+  var mine=d.screen==='game'&&d.cur===mySeat;
+  $('me').innerHTML='You are <b>'+esc(seatLabel(d,mySeat))+'</b> · <a href="#" id="chg" style="color:#f4c542">change</a>';
+  $('chg').onclick=function(){mySeat=0;try{localStorage.removeItem('xmasdice.seat.'+code)}catch(e){}render(last);return false};
+  var st=$('stage'),pl=$('players'),lg=$('log');
+  stopRoll();
+  if(d.screen==='end'){
+    st.className='card stage';
+    st.innerHTML='<div style="font-size:60px">🎉</div><h2>'+esc(d.title||'All gifts are open!')+'</h2><p class="hint">Merry Christmas! 🎅</p>';
+  }else{
+    st.className='card stage'+(mine?' mine':'');
+    var rb='';for(var i=0;i<3;i++)rb+='<i class="'+(i===d.round?'on':'')+'">Round '+(i+1)+'</i>';
+    var ctl='';
+    if(mine){
+      if(d.phase==='roll')ctl='<button class="big" id="rollB">🎲 Roll the dice</button>';
+      else if(d.phase==='target')ctl='<div class="hint"><b>Pick who to swap with:</b></div><div class="targets">'+(d.targets||[]).map(function(t){return '<button class="alt" data-n="'+t.n+'">'+esc(t.t)+'</button>'}).join('')+'</div>';
+      else if(d.phase==='next')ctl='<button class="big" id="nextB">'+esc(d.btn||'Next')+'</button>';
+      else if(d.phase==='rolling')ctl='<div class="hint">Rolling…</div>';
+    }else{
+      ctl='<div class="hint">Waiting for <b>'+esc(seatLabel(d,d.cur))+'</b>…</div>';
+    }
+    st.innerHTML='<div class="round">'+rb+'</div><div class="turnname">'+(mine?'It is your turn!':esc(d.turn||''))+'</div>'
+     +'<div class="die'+(d.rolling?' roll':'')+'" id="dieEl">'+esc(d.rolling?'🎲':(d.die||'🎲'))+'</div>'
+     +'<div class="result">'+esc(d.result||'')+'</div><div class="hint">'+esc(d.hint||'')+'</div>'+ctl;
+    if(d.rolling)rollT=setInterval(function(){var e=$('dieEl');if(e)e.textContent=1+Math.floor(Math.random()*6)},90);
+    var rbn=$('rollB');if(rbn)rbn.onclick=function(){this.disabled=true;send({a:'roll'})};
+    var nbn=$('nextB');if(nbn)nbn.onclick=function(){this.disabled=true;send({a:'next'})};
+    var tb=st.querySelectorAll('.targets button');
+    for(var j=0;j<tb.length;j++)tb[j].onclick=function(){send({a:'target',n:+this.getAttribute('data-n')})};
+    if(mine&&!wasMine&&navigator.vibrate){try{navigator.vibrate(200)}catch(e){}}
+    wasMine=mine;
+  }
+  pl.innerHTML=(d.players||[]).map(function(p){
+    return '<div class="p'+(p.a?' active':'')+'"><div class="n">'+(p.a?'🎲 ':'')+esc(p.name)+(p.n===mySeat?' (you)':'')+'</div><div class="g"><span class="badge '+(p.o?'b-open':'b-wrap')+'">'+(p.o?'OPENED':'WRAPPED')+'</span>gift #'+esc(p.g)+(p.l?' <span class="badge b-lock">🔒</span>':'')+'</div></div>'}).join('');
+  lg.innerHTML=(d.log||[]).map(function(l){return '<div>'+esc(l)+'</div>'}).join('');
+}
+$('goBtn').onclick=function(){connect($('codeIn').value)};
+$('codeIn').onkeydown=function(e){if(e.keyCode===13)connect(this.value)};
+(function(){var q=(location.search.match(/[?&]c=([A-Za-z0-9]+)/)||[])[1];var saved='';try{saved=localStorage.getItem('xmasdice.joincode')||''}catch(e){}
+if(q)connect(q);else if(saved)connect(saved);else showCode('')})();
+</script></body></html>

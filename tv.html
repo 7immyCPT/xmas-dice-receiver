@@ -68,26 +68,35 @@ var RELAY='wss://xmas-dice-relay.by-cloete.workers.dev/room/';
 var $=function(id){return document.getElementById(id)};
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 var FACES=[['1','⬅️','s-pass'],['2','➡️','s-pass'],['3','🔄','s-swap'],['4','🔄🎁','s-swap'],['5','🎁','s-open'],['6','🔒','s-lock']];
-var code='',ws=null,retry=0,timer=null;var rollT=null;function stopRoll(){clearInterval(rollT);rollT=null}
+var code='',ws=null,retry=0,timer=null,opened=false;var rollT=null;function stopRoll(){clearInterval(rollT);rollT=null}
 function showCode(err){$('codeScreen').classList.remove('hide');$('tvScreen').classList.add('hide');$('codeErr').textContent=err||'';$('codeIn').focus()}
 function connect(c){
   code=String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(code.length<4){showCode('Type the code shown on the phone.');return}
   try{localStorage.setItem('xmasdice.tvcode',code)}catch(e){}
   $('codeScreen').classList.add('hide');$('tvScreen').classList.remove('hide');
-  openWs();
+  opened=false;openWs();
 }
 function openWs(){
   clearTimeout(timer);
   try{if(ws){ws.onclose=null;ws.close()}}catch(e){}
   $('chip').style.opacity=1;$('chip').textContent='connecting…';
   ws=new WebSocket(RELAY+code+'?role=tv');
-  ws.onopen=function(){retry=0;$('chip').textContent='connected '+code;setTimeout(function(){if($('chip').textContent.indexOf('connected')===0)$('chip').style.opacity=0.35},4000)};
+  ws.onopen=function(){opened=true;retry=0;$('chip').textContent='connected '+code;setTimeout(function(){if($('chip').textContent.indexOf('connected')===0)$('chip').style.opacity=0.35},4000)};
   ws.onmessage=function(e){try{var d=JSON.parse(e.data);if(d&&d.screen)render(d)}catch(x){}};
-  ws.onclose=function(){$('chip').style.opacity=1;$('chip').textContent='reconnecting…';retry++;timer=setTimeout(openWs,Math.min(8000,1000*retry))};
+  ws.onclose=function(ev){
+    if(ev&&ev.code===4000){endedMsg();return}
+    if(!opened){try{localStorage.removeItem('xmasdice.tvcode')}catch(e){}showCode('Could not join. Check the code, and make sure the host has opened TV screens on the phone and the room is not locked.');return}
+    $('chip').style.opacity=1;$('chip').textContent='reconnecting…';retry++;timer=setTimeout(openWs,Math.min(8000,1000*retry))};
   ws.onerror=function(){try{ws.close()}catch(e){}};
 }
+function endedMsg(){
+  try{localStorage.removeItem('xmasdice.tvcode')}catch(e){}
+  stopRoll();$('wait').style.display='none';$('tvScreen').classList.remove('hide');$('codeScreen').classList.add('hide');
+  $('stage').innerHTML='<h2>The host ended this session</h2><p class="hint">Thanks for playing! 🎅</p>';$('players').innerHTML='';$('log').innerHTML='';$('chip').textContent='';
+}
 function render(d){
+  if(d.screen==='ended'){endedMsg();return}
   $('wait').style.display=(d.screen==='setup')?'':'none';
   var st=$('stage'),pl=$('players'),lg=$('log');
   $('tblTitle').textContent=d.screen==='order'?'Players':'The table';
